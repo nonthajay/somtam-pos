@@ -162,24 +162,20 @@ function stockHtml(){
   ${ms.map(m=>{const it=itemOf(m.item_id)||{name:'?'};return `<div class="line"><span class="tag ${m.kind==='in'?'p':'a'}">${m.kind==='in'?'เข้า':'ทิ้ง'}</span><span class="grow">${esc(it.name)}</span><span class="num">${qtyf(m.qty)} ${esc(m.unit==='buy'?it.buy_unit:it.use_unit)}</span>${m.cost!=null?`<span class="num small muted">฿${baht(m.cost)}</span>`:''}</div>`}).join('')}
   ${po.map(p=>`<div class="line"><span class="tag">จ่าย</span><span class="grow">${esc(p.note)}</span><span class="num">฿${baht(p.amount)}</span></div>`).join('')}</div></div>`}
 function moveSheet(kind){
-  let q='',pick=null,unit='buy';
-  const draw=()=>{
-    if(!pick){const s=q.trim().toLowerCase();const res=ITEMS.filter(i=>!s||i.code.toLowerCase().startsWith(s)||i.name.toLowerCase().includes(s)).slice(0,30);
-      $('mvBody').innerHTML=`<input id="mvq" type="search" placeholder="รหัสหรือชื่อ" value="${esc(q)}" autocomplete="off"><div class="list">${res.map(i=>`<button data-pick="${i.id}"><span class="code">${esc(i.code)}</span><span class="grow">${esc(i.name)}</span></button>`).join('')||'<div class="muted small">ไม่พบ</div>'}</div>`;
-      const qi=$('mvq');qi.oninput=()=>{q=qi.value;draw();const n=$('mvq');n.focus();n.setSelectionRange(q.length,q.length)};
-      $('mvBody').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{pick=itemOf(b.dataset.pick);unit=pick.kind==='prep'?'use':'buy';draw()});return}
-    const it=pick;const two=it.buy_unit!==it.use_unit;
-    $('mvBody').innerHTML=`<div class="row between"><b>${esc(it.code)} · ${esc(it.name)}</b><button class="x" id="mvBack">เปลี่ยน</button></div>
-    ${two?`<div class="seg"><button data-u="buy" aria-pressed="${unit==='buy'}">${esc(it.buy_unit)}</button><button data-u="use" aria-pressed="${unit==='use'}">${esc(it.use_unit)}</button></div>`:''}
-    <table class="ft"><tbody><tr><th>จำนวน (${esc(unit==='buy'?it.buy_unit:it.use_unit)})</th><td><input id="mvQty" type="number" inputmode="decimal" step="any" min="0"></td></tr>
-    ${kind==='in'?'<tr><th>ราคารวม (บาท)</th><td><input id="mvCost" type="number" inputmode="decimal" step="any" min="0"></td></tr>':''}</tbody></table>
-    <button class="primary" id="mvSave" style="min-height:52px">บันทึก</button>`;
-    $('mvBack').onclick=()=>{pick=null;draw()};
-    $('mvBody').querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{unit=b.dataset.u;draw()});
-    $('mvQty').focus();
-    $('mvSave').onclick=()=>{const qty=+$('mvQty').value;if(!(qty>0)){$('mvQty').focus();return}const c=kind==='in'&&$('mvCost').value!==''?+$('mvCost').value:null;
-      D.moves.push({id:uid(),t:Date.now(),item_id:it.id,kind,qty,unit,qty_use:unit==='buy'?qty*Number(it.per_buy||1):qty,cost:c,_s:false});save();closeSheet();render();flush();toast('บันทึกแล้ว')}};
-  sheet(`<div class="stack"><div class="row between"><h2 style="font-size:18px">${kind==='in'?'รับของเข้า':'ของเสีย / ทิ้ง'}</h2><button class="x" onclick="closeSheet()">ปิด</button></div><div class="stack" id="mvBody"></div></div>`);draw();setTimeout(()=>{const n=$('mvq');if(n)n.focus()},50)}
+  const use=JSON.parse(localStorage.getItem(LS+'-use')||'{}'),vals={},costs={};
+  const unitOf=i=>i.kind==='prep'?i.use_unit:i.buy_unit;
+  const list=ITEMS.slice().sort((a,b)=>(use[b.id]||0)-(use[a.id]||0)||a.code.localeCompare(b.code));
+  sheet(`<div class="stack"><div class="row between"><h2 style="font-size:17px">${kind==='in'?'รับของเข้า':'ของเสีย / ทิ้ง'}</h2><button class="x" onclick="closeSheet()">ปิด</button></div>
+  <input id="mvq" type="search" placeholder="ค้นหา" autocomplete="off">
+  <table class="ft lines"><thead><tr><th>ของ</th><th class="r">จำนวน</th><th>หน่วย</th>${kind==='in'?'<th class="r">บาท</th>':''}</tr></thead><tbody id="mvRows">
+  ${list.map(i=>`<tr data-row="${i.id}" data-s="${esc((i.code+' '+i.name).toLowerCase())}"><td>${esc(i.name)}</td><td class="r"><input type="number" inputmode="decimal" step="any" min="0" data-q="${i.id}" aria-label="จำนวน ${esc(i.name)}"></td><td class="muted">${esc(unitOf(i))}</td>${kind==='in'?`<td class="r"><input type="number" inputmode="decimal" step="any" min="0" data-c="${i.id}" aria-label="บาท ${esc(i.name)}"></td>`:''}</tr>`).join('')}
+  </tbody></table><button class="primary sticky" id="mvSave">บันทึก</button></div>`);
+  $('mvq').oninput=()=>{const q=$('mvq').value.trim().toLowerCase();document.querySelectorAll('#mvRows tr').forEach(r=>r.hidden=!!q&&!r.dataset.s.includes(q))};
+  $('mvSave').onclick=()=>{const t=Date.now();let n=0;
+    document.querySelectorAll('[data-q]').forEach(x=>{const qty=+x.value;if(!(qty>0))return;const it=itemOf(x.dataset.q),c=document.querySelector(`[data-c="${it.id}"]`),unit=it.kind==='prep'?'use':'buy';
+      D.moves.push({id:uid(),t,item_id:it.id,kind,qty,unit,qty_use:unit==='buy'?qty*Number(it.per_buy||1):qty,cost:c&&c.value!==''?+c.value:null,_s:false});use[it.id]=(use[it.id]||0)+1;n++});
+    if(!n){$('mvq').focus();return}
+    localStorage.setItem(LS+'-use',JSON.stringify(use));save();closeSheet();render();flush();toast('บันทึก '+n+' รายการ')}}
 function payOutSheet(){
   sheet(`<div class="stack"><div class="row between"><h2 style="font-size:18px">จ่ายเงินจากลิ้นชัก</h2><button class="x" onclick="closeSheet()">ปิด</button></div>
   <div class="chips" style="flex-wrap:wrap">${(S.payOuts||[]).map(n=>`<button class="chip" data-pon="${esc(n)}">${esc(n)}</button>`).join('')}</div>
