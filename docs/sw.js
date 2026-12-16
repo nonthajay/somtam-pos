@@ -2,7 +2,7 @@
 // หน้าเว็บของเรา: ลองโหลดจากเน็ตก่อน (ได้เวอร์ชันล่าสุด) ถ้าไม่มีเน็ตค่อยใช้ของที่เก็บไว้
 // ไลบรารีจาก CDN และฟอนต์: ใช้ของที่เก็บไว้ก่อน แล้วค่อยอัปเดตเบื้องหลัง
 // ข้อมูลจาก Supabase: ไม่เก็บ ส่งตรงไปที่เน็ตเสมอ (แอปจัดการ offline เองแล้ว)
-const VERSION = '20261216154111';
+const VERSION = '20261216160143';
 const CACHE = 'somtam-' + VERSION;
 const SHELL = ['./', './index.html', './owner.html', './supabase-config.js', './core.js', './style.css',
   './manifest.webmanifest', './manifest-owner.webmanifest',

@@ -89,25 +89,24 @@ function demoData(){
     it('F03','ปลาร้าดิบ','ขวด','มล.',800,65),
     it('F04','ข้าวสารเหนียว','กก.','กรัม',1000,38),
     it('P01','ถุง+ช้อน','แพ็ก','ชุด',100,90,{count_daily:true}),
+    it('S07','หมูบด','กก.','กรัม',1000,89), it('V08','หอมแขก','กก.','กรัม',1000,30), it('F08','ข้าวคั่ว','กก.','กรัม',1000,120),
     it('M01','น้ำปลาร้าปรุง','หม้อ','มล.',1,null,{kind:'prep',batch_yield:1500,count_daily:true}),
     it('M02','ข้าวเหนียวนึ่ง','หม้อ','ถุง',1,null,{kind:'prep',batch_yield:10})
   ];
   const mn = (code, name, price, cat) => ({id: 'm-' + code, code, name, price, category: cat, active: true, sort: 0});
-  const menus = [mn('T01','ตำไทย',40,'ส้มตำ'), mn('T02','ตำปู',40,'ส้มตำ'), mn('T03','ตำปูปลาร้า',40,'ส้มตำ'), mn('T04','ตำซั่ว',40,'ส้มตำ'), mn('T05','ตำกุ้งสด',40,'ส้มตำ'),
+  const menus = [mn('T01','ตำไทย',40,'จานหลัก'), mn('T03','ตำปูปลาร้า',40,'จานหลัก'), mn('L01','ลาบหมู',40,'จานหลัก'),
     mn('A01','เพิ่มกุ้ง',15,'เพิ่ม'), mn('A02','เพิ่มปู',10,'เพิ่ม'), mn('A03','เพิ่มหมูยอ',10,'เพิ่ม'), mn('R01','ข้าวเหนียว',10,'ข้าว')];
   let rs = 0; const r = (owner, item, qty, prep) => ({id: 'r' + (rs++), menu_id: prep ? null : 'm-' + owner, prep_id: prep ? 'i-' + owner : null, item_id: 'i-' + item, qty, sort: rs});
   const base = o => [r(o,'V01',120), r(o,'V02',30), r(o,'V03',20), r(o,'V04',4), r(o,'V05',8), r(o,'V06',1), r(o,'V07',60), r(o,'F02',15), r(o,'P01',1)];
   const recipes = [
     ...base('T01'), r('T01','F01',15),
-    ...base('T02'), r('T02','S02',0.5), r('T02','F01',15),
     ...base('T03'), r('T03','S02',0.5), r('T03','M01',30),
-    ...base('T04'), r('T04','S04',60), r('T04','S02',0.5), r('T04','M01',30),
-    ...base('T05'), r('T05','S01',3), r('T05','F01',15),
+    r('L01','S07',100), r('L01','V08',15), r('L01','F08',5), r('L01','V06',1), r('L01','F01',10), r('L01','V07',60), r('L01','P01',1),
     r('A01','S01',2), r('A02','S02',0.5), r('A03','S03',3), r('R01','M02',1),
     r('M01','F03',800,true), r('M01','F01',300,true), r('M01','F02',150,true), r('M01','V06',4,true),
     r('M02','F04',1000,true), r('M02','P01',10,true)
   ];
-  const W = {T01:18, T02:22, T03:26, T04:12, T05:8};
+  const W = {T01:42, T03:33, L01:25};
   const days = [], orders = [], pos = [], moves = [];
   const now = new Date(), start = new Date(now.getFullYear(), now.getMonth() - 2, 1), end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   const did = () => 'x' + Math.floor(rnd() * 1e12).toString(36) + Math.floor(rnd() * 1e9).toString(36);
@@ -129,8 +128,8 @@ function demoData(){
       const total = lines.reduce((a, l) => a + l.price * l.qty, 0), pay = rnd() < 0.55 ? 'scan' : 'cash', voided = rnd() < 0.01;
       if (pay === 'cash' && !voided) cash += total;
       orders.push({id: did(), day_id: id, bill_no: i, created_at: new Date(t).toISOString(), total, pay, received: pay === 'cash' ? Math.ceil(total / 100) * 100 : total, status: voided ? 'void' : 'ok', void_reason: voided ? 'กดผิด' : null, lines});
-      if (!voided) lines.forEach(l => { if (['m-T01','m-T02','m-T03','m-T04','m-T05','m-R01'].includes(l.menu_id)) used['i-P01'] += l.qty; if (l.menu_id === 'm-T05') used['i-S01'] += 3 * l.qty; if (l.menu_id === 'm-A01') used['i-S01'] += 2 * l.qty;
-        if (['m-T02','m-T03','m-T04','m-A02'].includes(l.menu_id)) used['i-S02'] += 0.5 * l.qty; if (['m-T03','m-T04'].includes(l.menu_id)) used['i-M01'] += 30 * l.qty; });
+      if (!voided) lines.forEach(l => { if (['m-T01','m-T03','m-L01','m-R01'].includes(l.menu_id)) used['i-P01'] += l.qty; if (l.menu_id === 'm-A01') used['i-S01'] += 2 * l.qty;
+        if (['m-T03','m-A02'].includes(l.menu_id)) used['i-S02'] += 0.5 * l.qty; if (l.menu_id === 'm-T03') used['i-M01'] += 30 * l.qty; });
     }
     const p = []; if (rnd() < 0.8) p.push({id: did(), day_id: id, amount: ri(2, 4) * 10, note: 'น้ำแข็ง', created_at: new Date(+open + 600e3).toISOString()});
     pos.push(...p);
@@ -208,13 +207,15 @@ async function fetchAll(build){
 }
 
 /* เรียงเมนู: หมวดที่มีหลายเมนูก่อน (อาหารหลัก) แล้วตามลำดับ/รหัส */
+const TOPCATS = ['เพิ่ม','ท็อปปิ้ง','ของเพิ่ม','ข้าว','เครื่องดื่ม'];
+const isTop = m => TOPCATS.includes(m.category);
 function sortMenus(ms){
   const n = {}; ms.forEach(m => n[m.category] = (n[m.category] || 0) + 1);
-  const cats = Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b, 'th'));
+  const cats = Object.keys(n).sort((a, b) => (TOPCATS.includes(a) - TOPCATS.includes(b)) || n[b] - n[a] || a.localeCompare(b, 'th'));
   return ms.slice().sort((a, b) => cats.indexOf(a.category) - cats.indexOf(b.category) || (a.sort || 0) - (b.sort || 0) || a.code.localeCompare(b.code));
 }
 
 const isOwner = s => !!(s && s.user && s.user.app_metadata && s.user.app_metadata.role === 'owner');
 
-window.ST = {CFG, DEMO, $, esc, uid, isUuid, baht, baht2, qtyf, pct, dayKey, thDate, costBook, theoretical, demoData, client, fetchAll, isOwner, sortMenus};
+window.ST = {CFG, DEMO, $, esc, uid, isUuid, baht, baht2, qtyf, pct, dayKey, thDate, costBook, theoretical, demoData, client, fetchAll, isOwner, sortMenus, isTop};
 })();

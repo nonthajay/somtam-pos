@@ -186,3 +186,10 @@ on conflict (id) do nothing;
 
 -- หลังสร้างบัญชีใน Authentication > Users แล้ว ตั้งบัญชีเจ้าของ (แก้อีเมลให้ตรง):
 -- update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data,'{}'::jsonb) || '{"role":"owner"}'::jsonb where email = 'อีเมลเจ้าของ';
+
+-- เพิ่มภายหลัง: เทียบเงินเข้าบัญชี และป้ายข้อมูลทดลอง
+alter table public.days add column if not exists bank_in integer;
+alter table public.days add column if not exists demo boolean not null default false;
+alter table public.orders add column if not exists demo boolean not null default false;
+alter table public.paid_outs add column if not exists demo boolean not null default false;
+alter table public.stock_moves add column if not exists demo boolean not null default false;
