@@ -169,8 +169,8 @@ function moveSheet(kind){
     const it=pick;const two=it.buy_unit!==it.use_unit;
     $('mvBody').innerHTML=`<div class="row between"><b>${esc(it.code)} · ${esc(it.name)}</b><button class="x" id="mvBack">เปลี่ยน</button></div>
     ${two?`<div class="seg"><button data-u="buy" aria-pressed="${unit==='buy'}">${esc(it.buy_unit)}</button><button data-u="use" aria-pressed="${unit==='use'}">${esc(it.use_unit)}</button></div>`:''}
-    <label class="f">จำนวน (${esc(unit==='buy'?it.buy_unit:it.use_unit)})<input id="mvQty" type="number" inputmode="decimal" step="any" min="0"></label>
-    ${kind==='in'?'<label class="f">ราคารวม (บาท)<input id="mvCost" type="number" inputmode="decimal" step="any" min="0"></label>':''}
+    <table class="ft"><tbody><tr><th>จำนวน (${esc(unit==='buy'?it.buy_unit:it.use_unit)})</th><td><input id="mvQty" type="number" inputmode="decimal" step="any" min="0"></td></tr>
+    ${kind==='in'?'<tr><th>ราคารวม (บาท)</th><td><input id="mvCost" type="number" inputmode="decimal" step="any" min="0"></td></tr>':''}</tbody></table>
     <button class="primary" id="mvSave" style="min-height:52px">บันทึก</button>`;
     $('mvBack').onclick=()=>{pick=null;draw()};
     $('mvBody').querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{unit=b.dataset.u;draw()});
@@ -181,7 +181,7 @@ function moveSheet(kind){
 function payOutSheet(){
   sheet(`<div class="stack"><div class="row between"><h2 style="font-size:18px">จ่ายเงินจากลิ้นชัก</h2><button class="x" onclick="closeSheet()">ปิด</button></div>
   <div class="chips" style="flex-wrap:wrap">${(S.payOuts||[]).map(n=>`<button class="chip" data-pon="${esc(n)}">${esc(n)}</button>`).join('')}</div>
-  <label class="f">รายการ<input id="poNote" type="text"></label><label class="f">จำนวนเงิน (บาท)<input id="poAmt" type="number" inputmode="numeric" min="1"></label>
+  <table class="ft"><tbody><tr><th>รายการ</th><td><input id="poNote" type="text"></td></tr><tr><th>จำนวนเงิน (บาท)</th><td><input id="poAmt" type="number" inputmode="numeric" min="1"></td></tr></tbody></table>
   <button class="primary" id="poSave" style="min-height:52px">บันทึก</button></div>`);
   document.querySelectorAll('[data-pon]').forEach(b=>b.onclick=()=>{$('poNote').value=b.dataset.pon;$('poAmt').focus()});
   $('poSave').onclick=()=>{const a=Math.round(+$('poAmt').value),n=$('poNote').value.trim();if(!n){$('poNote').focus();return}if(!(a>0)){$('poAmt').focus();return}
@@ -194,7 +194,7 @@ function closeHtml(){
   const cnt=ITEMS.filter(i=>i.count_daily);closeData=closeData||{left:{},counted:null};
   const steps=`<div class="steps">${['นับของ','นับเงิน','สรุป'].map((t,i)=>`<span class="${closeStep===i+1?'on':closeStep>i+1?'done':''}">${t}</span>`).join('')}</div>`;
   if(closeStep===1)return `<div class="stack">${steps}<div class="card stack"><h2>ของที่เหลือ</h2>
-    ${cnt.length?cnt.map(i=>`<label class="f">${esc(i.code)} · ${esc(i.name)} (${esc(i.use_unit)})<input type="number" inputmode="decimal" step="any" min="0" data-left="${i.id}" value="${closeData.left[i.id]??''}"></label>`).join(''):'<p class="muted small" style="margin:0">ไม่มีของที่ต้องนับ</p>'}
+    ${cnt.length?`<table class="ft"><tbody>${cnt.map(i=>`<tr><th>${esc(i.name)} (${esc(i.use_unit)})</th><td><input type="number" inputmode="decimal" step="any" min="0" data-left="${i.id}" value="${closeData.left[i.id]??''}"></td></tr>`).join('')}</tbody></table>`:'<p class="muted small" style="margin:0">ไม่มีของที่ต้องนับ</p>'}
     <button class="primary" id="c1Next" style="min-height:52px">ต่อไป</button></div></div>`;
   const s=sums();
   if(closeStep===2)return `<div class="stack">${steps}<div class="card stack"><h2>เงินสดในลิ้นชัก</h2>

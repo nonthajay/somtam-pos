@@ -102,3 +102,19 @@ table.t tr.click:hover td{background:var(--chip)}
 .tag.p{background:var(--acc-soft);color:var(--acc)}
 .cols{display:grid;gap:12px}
 @media (min-width:900px){.cols{grid-template-columns:1fr 1fr;align-items:start}}
+/* ตารางแก้ข้อมูลแบบเรียบ */
+table.ft{width:100%;border-collapse:collapse;font-size:15px;background:var(--surface);border:1px solid var(--line)}
+table.ft th,table.ft td{border:1px solid var(--line);padding:0 10px;height:42px;text-align:left;vertical-align:middle}
+table.ft tbody th{width:38%;font-weight:400;color:var(--muted);background:var(--chip);font-size:14px}
+table.ft thead th,table.ft tfoot th{background:var(--chip);font-weight:500;font-size:13px;color:var(--muted);height:34px}
+table.ft tfoot th{color:var(--ink);font-size:14px}
+table.ft td input,table.ft td select{border:0;border-radius:0;background:transparent;min-height:40px;padding:0;width:100%;font-size:15px}
+table.ft td input:focus,table.ft td select:focus{outline:none;background:var(--acc-soft)}
+table.ft td input[type=checkbox]{width:20px;height:20px;min-height:0}
+table.ft .r{text-align:right} table.ft .r input{text-align:right}
+table.ft .c{text-align:center;width:36px;padding:0}
+table.ft .del{border:0;background:transparent;min-height:36px;padding:0 8px;color:var(--muted);font-size:18px}
+table.ft td.add{padding:0 10px}
+table.ft.lines td:first-child{white-space:normal}
+table.ft.lines input{width:64px}
+.sheet .primary{min-height:48px}

@@ -130,33 +130,41 @@ function menuHtml(){
   ${cats.map(cat=>`<div class="card"><h2>${esc(cat)}</h2><div class="tscroll"><table class="t"><thead><tr><th>เมนู</th><th>ราคา</th><th>ทุน/จาน</th><th>กำไร/จาน</th><th>ต้นทุน</th></tr></thead><tbody>
   ${MENUS.filter(m=>m.category===cat).map(m=>{const c=BOOK.menuCost(m.id),ok=c.lines&&!c.missing;return `<tr class="click" data-menu="${m.id}"><td><span class="code">${esc(m.code)}</span> ${esc(m.name)}${m.active?'':' <span class="tag">ปิด</span>'}${!c.lines?' <span class="tag a">ไม่มีสูตร</span>':c.missing?' <span class="tag a">ขาดราคา '+c.missing+'</span>':''}</td><td class="num">${baht(m.price)}</td><td class="num">${c.lines?baht2(c.cost):'–'}</td><td class="num">${c.lines?baht2(m.price-c.cost):'–'}</td><td class="num ${ok&&m.price&&c.cost/m.price>0.42?'bad-t':''}">${c.lines&&m.price?pct(c.cost/m.price):'–'}</td></tr>`}).join('')}
   </tbody></table></div></div>`).join('')||'<div class="card muted">ยังไม่มีเมนู</div>'}</div>`}
-function lineEditor(lines,host,onChange){
+function lineEditor(lines,host,onChange,unitLabel){
   const draw=()=>{let tot=0;
-    host.innerHTML=`<div class="list">${lines.map((l,i)=>{const it=BOOK.I.get(l.item_id)||{name:'?',use_unit:''};const uc=BOOK.unitCost(l.item_id),c=uc==null?null:uc*l.qty;if(c!=null)tot+=c;
-      return `<div><span class="grow">${esc(it.name)}</span><input type="number" inputmode="decimal" step="any" min="0" value="${l.qty}" data-lq="${i}" style="width:84px;text-align:right" aria-label="ปริมาณ"><span class="small muted" style="width:40px">${esc(it.use_unit)}</span><span class="num small" style="width:56px;text-align:right">${c==null?'<span class="bad-t">ไม่มีราคา</span>':baht2(c)}</span><button class="x" data-ldel="${i}" aria-label="ลบ">×</button></div>`}).join('')}
-      <div style="position:relative;display:block"><input type="search" id="lAdd" placeholder="+ เพิ่มวัตถุดิบ (รหัสหรือชื่อ)" autocomplete="off"><div id="lRes" class="list" style="margin-top:6px" hidden></div></div></div>`;
-    host.querySelectorAll('[data-lq]').forEach(x=>x.onchange=()=>{const v=+x.value;if(v>0)lines[+x.dataset.lq].qty=v;draw();onChange()});
-    host.querySelectorAll('[data-ldel]').forEach(x=>x.onclick=()=>{lines.splice(+x.dataset.ldel,1);draw();onChange()});
+    host.innerHTML=`<table class="ft lines"><thead><tr><th>วัตถุดิบ</th><th class="r">ปริมาณ</th><th>หน่วย</th><th class="r">บาท</th><th></th></tr></thead><tbody>
+    ${lines.map((l,i)=>{const it=BOOK.I.get(l.item_id)||{name:'?',use_unit:''};const uc=BOOK.unitCost(l.item_id),c=uc==null?null:uc*l.qty;if(c!=null)tot+=c;
+      return `<tr><td>${esc(it.name)}</td><td class="r"><input type="number" inputmode="decimal" step="any" min="0" value="${l.qty}" data-lq="${i}" aria-label="ปริมาณ ${esc(it.name)}"></td><td class="muted">${esc(it.use_unit)}</td><td class="r num">${c==null?'<span class="bad-t">–</span>':baht2(c)}</td><td class="c"><button class="del" data-ldel="${i}" aria-label="ลบ ${esc(it.name)}">×</button></td></tr>`}).join('')}
+    <tr><td colspan="5" class="add"><input type="search" id="lAdd" placeholder="+ เพิ่มวัตถุดิบ" autocomplete="off"></td></tr></tbody>
+    <tfoot><tr><th colspan="3">${unitLabel||'รวม'}</th><th class="r num">${baht2(tot)}</th><th></th></tr></tfoot></table><div id="lRes" class="list" style="margin-top:6px" hidden></div>`;
+    host.querySelectorAll('[data-lq]').forEach(x=>x.onchange=()=>{const v=+x.value;if(v>0)lines[+x.dataset.lq].qty=v;draw()});
+    host.querySelectorAll('[data-ldel]').forEach(x=>x.onclick=()=>{lines.splice(+x.dataset.ldel,1);draw()});
     const ai=host.querySelector('#lAdd'),rs=host.querySelector('#lRes');
     ai.oninput=()=>{const q=ai.value.trim().toLowerCase();if(!q){rs.hidden=true;return}
       const res=ITEMS.filter(i=>i.active&&(i.code.toLowerCase().startsWith(q)||i.name.toLowerCase().includes(q))).slice(0,8);rs.hidden=false;
       rs.innerHTML=res.map(i=>`<button data-la="${i.id}"><span class="code">${esc(i.code)}</span><span class="grow">${esc(i.name)}</span><span class="small muted">${esc(i.use_unit)}</span></button>`).join('')||'<div class="small muted">ไม่พบ</div>';
-      rs.querySelectorAll('[data-la]').forEach(b=>b.onclick=()=>{lines.push({item_id:b.dataset.la,qty:1});draw();onChange();setTimeout(()=>{const q=host.querySelectorAll('[data-lq]');q[q.length-1].select()},0)})};
+      rs.querySelectorAll('[data-la]').forEach(b=>b.onclick=()=>{lines.push({item_id:b.dataset.la,qty:1});draw();setTimeout(()=>{const q=host.querySelectorAll('[data-lq]');q[q.length-1].select()},0)})};
     onChange(tot)};
   draw()}
+const fRow=(label,input)=>`<tr><th>${label}</th><td>${input}</td></tr>`;
+function sheetHead(t){return `<div class="row between"><h2 style="font-size:17px">${t}</h2><button class="x" onclick="closeSheet()">ปิด</button></div>`}
 function menuSheet(id){
   const m=id?Object.assign({},mById(id)):{id:null,code:nextCode(MENUS,'T'),name:'',price:40,category:'ส้มตำ',active:true,sort:0};
   const lines=RECIPES.filter(r=>r.menu_id===m.id).sort((a,b)=>a.sort-b.sort).map(r=>({item_id:r.item_id,qty:+r.qty}));
   const cats=[...new Set(MENUS.map(x=>x.category).concat(['ส้มตำ','เพิ่ม','ข้าว','เครื่องดื่ม']))];
-  sheet(`<div class="stack"><div class="row between"><h2 style="font-size:18px">${id?'แก้เมนู':'เมนูใหม่'}</h2><button class="x" onclick="closeSheet()">ปิด</button></div>
-  <div class="row"><label class="f" style="width:90px">รหัส<input id="mCode" type="text" value="${esc(m.code)}"></label><label class="f grow">ชื่อ<input id="mName" type="text" value="${esc(m.name)}"></label></div>
-  <div class="row"><label class="f grow">ราคา (บาท)<input id="mPrice" type="number" inputmode="numeric" min="0" value="${m.price}"></label><label class="f grow">หมวด<input id="mCat" type="text" list="catList" value="${esc(m.category)}"><datalist id="catList">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label></div>
-  <label class="row small"><input type="checkbox" id="mActive" ${m.active?'checked':''} style="width:auto;min-height:0"> ขายอยู่</label>
-  <h2>สูตรต่อ 1 จาน</h2><div id="mLines"></div>
-  <div class="card" style="background:var(--chip);border:0"><div class="row between"><span>ต้นทุน/จาน</span><b class="num" id="mCost">–</b></div><div class="row between small muted"><span>กำไร/จาน · ต้นทุน %</span><span class="num" id="mMargin">–</span></div></div>
-  <p class="small bad-t" id="mErr"></p><button class="primary" id="mSave" style="min-height:52px">บันทึก</button></div>`);
-  const upd=t=>{if(t==null)return;const pr=+$('mPrice').value||0;$('mCost').textContent=baht2(t);$('mMargin').textContent=baht2(pr-t)+' · '+(pr?pct(t/pr):'–')};
-  lineEditor(lines,$('mLines'),upd);$('mPrice').oninput=()=>lineEditor(lines,$('mLines'),upd);
+  sheet(`<div class="stack">${sheetHead(id?'แก้เมนู':'เมนูใหม่')}
+  <table class="ft"><tbody>
+  ${fRow('รหัส',`<input id="mCode" type="text" value="${esc(m.code)}">`)}
+  ${fRow('ชื่อ',`<input id="mName" type="text" value="${esc(m.name)}">`)}
+  ${fRow('ราคา',`<input id="mPrice" type="number" inputmode="numeric" min="0" value="${m.price}">`)}
+  ${fRow('หมวด',`<input id="mCat" type="text" list="catList" value="${esc(m.category)}"><datalist id="catList">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>`)}
+  ${fRow('ขายอยู่',`<input type="checkbox" id="mActive" ${m.active?'checked':''}>`)}
+  </tbody></table>
+  <div id="mLines"></div>
+  <table class="ft"><tbody>${fRow('กำไร/จาน','<span class="num" id="mMargin">–</span>')}${fRow('ต้นทุน %','<span class="num" id="mPct">–</span>')}</tbody></table>
+  <p class="small bad-t" id="mErr"></p><button class="primary" id="mSave">บันทึก</button></div>`);
+  let last=0;const upd=t=>{if(t!=null)last=t;const pr=+$('mPrice').value||0;$('mMargin').textContent=baht2(pr-last);$('mPct').textContent=pr?pct(last/pr):'–'};
+  lineEditor(lines,$('mLines'),upd,'ต้นทุน/จาน');$('mPrice').oninput=()=>upd();
   $('mSave').onclick=async()=>{
     const row={id:m.id||uid(),code:$('mCode').value.trim(),name:$('mName').value.trim(),price:Math.round(+$('mPrice').value),category:$('mCat').value.trim()||'ส้มตำ',active:$('mActive').checked,sort:m.sort||0};
     if(!row.code||!row.name){$('mErr').textContent='ใส่รหัสและชื่อ';return}
@@ -181,28 +189,29 @@ function itemSheet(id){
   const it=id?Object.assign({},BOOK.I.get(id)):{id:null,code:'',name:'',kind:'raw',buy_unit:'กก.',use_unit:'กรัม',per_buy:1000,yield_pct:100,cost_per_buy:null,batch_yield:null,count_daily:false,active:true,sort:0};
   const lines=RECIPES.filter(r=>r.prep_id&&r.prep_id===it.id).sort((a,b)=>a.sort-b.sort).map(r=>({item_id:r.item_id,qty:+r.qty}));
   let kind=it.kind;const li=LASTIN[it.id];
-  sheet(`<div class="stack"><div class="row between"><h2 style="font-size:18px">${id?'แก้วัตถุดิบ':'วัตถุดิบใหม่'}</h2><button class="x" onclick="closeSheet()">ปิด</button></div>
-  <div class="seg"><button data-k="raw" aria-pressed="${kind==='raw'}">ซื้อมา</button><button data-k="prep" aria-pressed="${kind==='prep'}">ทำเอง</button></div>
-  ${id?'':`<div class="chips">${ICAT.map(([p,t])=>`<button class="chip" data-icat="${p}">${p} ${t}</button>`).join('')}</div>`}
-  <div class="row"><label class="f" style="width:90px">รหัส<input id="iCode" type="text" value="${esc(it.code)}"></label><label class="f grow">ชื่อ<input id="iName" type="text" value="${esc(it.name)}"></label></div>
-  <div id="iBody"></div>
-  <label class="row small"><input type="checkbox" id="iCount" ${it.count_daily?'checked':''} style="width:auto;min-height:0"> นับทุกวันตอนปิดร้าน</label>
-  <label class="row small"><input type="checkbox" id="iActive" ${it.active?'checked':''} style="width:auto;min-height:0"> ใช้งาน</label>
-  <p class="small bad-t" id="iErr"></p><button class="primary" id="iSave" style="min-height:52px">บันทึก</button></div>`);
+  sheet(`<div class="stack">${sheetHead(id?'แก้วัตถุดิบ':'วัตถุดิบใหม่')}
+  <table class="ft"><tbody>
+  ${fRow('ชนิด',`<select id="iKind"><option value="raw" ${kind==='raw'?'selected':''}>ซื้อมา</option><option value="prep" ${kind==='prep'?'selected':''}>ทำเอง</option></select>`)}
+  ${fRow('รหัส',`<input id="iCode" type="text" value="${esc(it.code)}">${id?'':`<select id="iCat" aria-label="หมวด" style="margin-top:4px"><option value="">หมวด → รหัสอัตโนมัติ</option>${ICAT.map(([p,t])=>`<option value="${p}">${p} ${t}</option>`).join('')}</select>`}`)}
+  ${fRow('ชื่อ',`<input id="iName" type="text" value="${esc(it.name)}">`)}
+  </tbody><tbody id="iBody"></tbody><tbody>
+  ${fRow('นับตอนปิดร้าน',`<input type="checkbox" id="iCount" ${it.count_daily?'checked':''}>`)}
+  ${fRow('ใช้งาน',`<input type="checkbox" id="iActive" ${it.active?'checked':''}>`)}
+  </tbody></table><div id="iLines"></div>
+  <p class="small bad-t" id="iErr"></p><button class="primary" id="iSave">บันทึก</button></div>`);
   const body=()=>{
-    $('iBody').innerHTML=kind==='raw'?`<div class="stack"><div class="row"><label class="f grow">หน่วยซื้อ<input id="iBuyU" type="text" value="${esc(it.buy_unit)}"></label><label class="f grow">ราคาต่อหน่วยซื้อ<input id="iCost" type="number" inputmode="decimal" step="any" min="0" value="${it.cost_per_buy??''}"></label></div>
-      ${li?`<button class="x" id="iLast" style="align-self:flex-start">ใช้ราคารับของล่าสุด ${baht2(li.per)}</button>`:''}
-      <div class="row"><label class="f grow">หน่วยใช้<input id="iUseU" type="text" value="${esc(it.use_unit)}"></label><label class="f grow">หน่วยใช้ต่อ 1 หน่วยซื้อ<input id="iPer" type="number" inputmode="decimal" step="any" min="0" value="${it.per_buy}"></label></div>
-      <label class="f">ผลได้หลังปอก/ตัดแต่ง (%)<input id="iYield" type="number" inputmode="decimal" step="any" min="1" max="100" value="${it.yield_pct}"></label>
-      <div class="row between small"><span class="muted">ทุนต่อหน่วยใช้</span><b class="num" id="iUC">–</b></div></div>`
-    :`<div class="stack"><div class="row"><label class="f grow">หน่วยใช้<input id="iUseU" type="text" value="${esc(it.use_unit)}"></label><label class="f grow">ทำ 1 หม้อได้<input id="iBatch" type="number" inputmode="decimal" step="any" min="0" value="${it.batch_yield??''}"></label></div>
-      <h2>ของใน 1 หม้อ</h2><div id="iLines"></div><div class="row between small"><span class="muted">ทุนทั้งหม้อ · ต่อหน่วยใช้</span><b class="num" id="iUC">–</b></div></div>`;
-    const ucRaw=()=>{const c=+$('iCost').value,p=+$('iPer').value||1,y=+$('iYield').value||100;$('iUC').textContent=$('iCost').value===''?'–':(c/p/(y/100)).toFixed(3)+' / '+($('iUseU').value||'')};
-    if(kind==='raw'){['iCost','iPer','iYield','iUseU'].forEach(k=>$(k).oninput=ucRaw);ucRaw();if($('iLast'))$('iLast').onclick=()=>{$('iCost').value=li.per.toFixed(2);ucRaw()}}
-    else{const upd=t=>{if(t==null)return;const b=+$('iBatch').value;$('iUC').textContent=baht2(t)+' · '+(b>0?(t/b).toFixed(3):'–')};lineEditor(lines,$('iLines'),upd);$('iBatch').oninput=()=>lineEditor(lines,$('iLines'),upd)}};
+    if(kind==='raw'){$('iLines').innerHTML='';
+      $('iBody').innerHTML=fRow('หน่วยซื้อ',`<input id="iBuyU" type="text" value="${esc(it.buy_unit)}">`)+fRow('ราคา/หน่วยซื้อ',`<input id="iCost" type="number" inputmode="decimal" step="any" min="0" value="${it.cost_per_buy??''}">${li?`<button class="x" id="iLast" style="margin-top:4px">ล่าสุด ${baht2(li.per)}</button>`:''}`)
+        +fRow('หน่วยใช้',`<input id="iUseU" type="text" value="${esc(it.use_unit)}">`)+fRow('หน่วยใช้/หน่วยซื้อ',`<input id="iPer" type="number" inputmode="decimal" step="any" min="0" value="${it.per_buy}">`)
+        +fRow('ผลได้ %',`<input id="iYield" type="number" inputmode="decimal" step="any" min="1" max="100" value="${it.yield_pct}">`)+fRow('ทุน/หน่วยใช้','<span class="num" id="iUC">–</span>');
+      const uc=()=>{const c=+$('iCost').value,p=+$('iPer').value||1,y=+$('iYield').value||100;$('iUC').textContent=$('iCost').value===''?'–':(c/p/(y/100)).toFixed(3)};
+      ['iCost','iPer','iYield'].forEach(k=>$(k).oninput=uc);uc();if($('iLast'))$('iLast').onclick=()=>{$('iCost').value=li.per.toFixed(2);uc()}}
+    else{$('iBody').innerHTML=fRow('หน่วยใช้',`<input id="iUseU" type="text" value="${esc(it.use_unit)}">`)+fRow('1 หม้อได้',`<input id="iBatch" type="number" inputmode="decimal" step="any" min="0" value="${it.batch_yield??''}">`)+fRow('ทุน/หน่วยใช้','<span class="num" id="iUC">–</span>');
+      let last=0;const upd=t=>{if(t!=null)last=t;const b=+$('iBatch').value;$('iUC').textContent=b>0?(last/b).toFixed(3):'–'};
+      lineEditor(lines,$('iLines'),upd,'ทุนทั้งหม้อ');$('iBatch').oninput=()=>upd()}};
   body();
-  document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{kind=b.dataset.k;document.querySelectorAll('[data-k]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===kind));if(kind==='prep'&&!id){it.buy_unit='หม้อ';it.per_buy=1}body()});
-  document.querySelectorAll('[data-icat]').forEach(b=>b.onclick=()=>{$('iCode').value=nextCode(ITEMS,b.dataset.icat);if(b.dataset.icat==='M'&&kind!=='prep')document.querySelector('[data-k="prep"]').click();$('iName').focus()});
+  $('iKind').onchange=()=>{kind=$('iKind').value;if(kind==='prep'&&!id){it.buy_unit='หม้อ';it.per_buy=1}body()};
+  if($('iCat'))$('iCat').onchange=()=>{const p=$('iCat').value;if(!p)return;$('iCode').value=nextCode(ITEMS,p);if(p==='M'&&kind!=='prep'){$('iKind').value='prep';$('iKind').onchange()}$('iName').focus()};
   $('iSave').onclick=async()=>{
     const row={id:it.id||uid(),code:$('iCode').value.trim().toUpperCase(),name:$('iName').value.trim(),kind,count_daily:$('iCount').checked,active:$('iActive').checked,sort:it.sort||0,use_unit:$('iUseU').value.trim()||'หน่วย'};
     if(kind==='raw')Object.assign(row,{buy_unit:$('iBuyU').value.trim()||'หน่วย',per_buy:+$('iPer').value||1,yield_pct:Math.min(100,Math.max(1,+$('iYield').value||100)),cost_per_buy:$('iCost').value===''?null:+$('iCost').value,batch_yield:null});
@@ -214,7 +223,6 @@ function itemSheet(id){
     if(kind==='prep'||RECIPES.some(x=>x.prep_id===row.id)){r=await SB.from('recipes').delete().eq('prep_id',row.id);if(r.error){$('iErr').textContent=r.error.message;return}
       if(kind==='prep'&&lines.length){r=await SB.from('recipes').insert(lines.map((l,i)=>({id:uid(),menu_id:null,prep_id:row.id,item_id:l.item_id,qty:l.qty,sort:i})));if(r.error){$('iErr').textContent=r.error.message;return}}}
     closeSheet();await loadMaster();render();toast('บันทึกแล้ว')}}
-
 /* ---------- actual vs theoretical ---------- */
 function stockHtml(){
   if(!DATA)return '';
