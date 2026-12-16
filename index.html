@@ -159,7 +159,7 @@ function stockHtml(){
   const ms=D.moves.filter(m=>m.kind!=='count').slice().reverse(),po=D.paidOuts.slice().reverse();
   return `<div class="stack"><div class="grid m3"><button class="tile sm" data-mv="in"><b>รับของเข้า</b></button><button class="tile sm" data-mv="out"><b>ของเสีย / ทิ้ง</b></button><button class="tile sm" data-po="1"><b>จ่ายเงิน</b></button></div>
   <div class="card"><h2>วันนี้</h2>${ms.length||po.length?'':'<p class="muted small" style="margin:8px 0 0">ยังไม่มีรายการ</p>'}
-  ${ms.map(m=>{const it=itemOf(m.item_id)||{name:'?'};return `<div class="line"><span class="tag ${m.kind==='in'?'p':'a'}">${m.kind==='in'?'เข้า':'ทิ้ง'}</span><span class="grow">${esc(it.name)}</span><span class="num">${qtyf(m.qty)} ${esc(m.unit==='buy'?it.buy_unit:it.use_unit)}</span>${m.cost!=null?`<span class="num small muted">฿${baht(m.cost)}</span>`:''}</div>`}).join('')}
+  ${ms.map(m=>{const it=itemOf(m.item_id)||{name:'?'};return `<div class="line"><span class="tag ${m.kind==='in'?'p':'a'}">${m.kind==='in'?'เข้า':'ทิ้ง'}</span><span class="grow">${esc(it.name)}</span><span class="num">${qtyf(m.qty)} ${esc(m.unit==='buy'?it.buy_unit:it.use_unit)}</span></div>`}).join('')}
   ${po.map(p=>`<div class="line"><span class="tag">จ่าย</span><span class="grow">${esc(p.note)}</span><span class="num">฿${baht(p.amount)}</span></div>`).join('')}</div></div>`}
 function moveSheet(kind){
   const use=JSON.parse(localStorage.getItem(LS+'-use')||'{}'),vals={},costs={};
@@ -167,13 +167,13 @@ function moveSheet(kind){
   const list=ITEMS.slice().sort((a,b)=>(use[b.id]||0)-(use[a.id]||0)||a.code.localeCompare(b.code));
   sheet(`<div class="stack"><div class="row between"><h2 style="font-size:17px">${kind==='in'?'รับของเข้า':'ของเสีย / ทิ้ง'}</h2><button class="x" onclick="closeSheet()">ปิด</button></div>
   <input id="mvq" type="search" placeholder="ค้นหา" autocomplete="off">
-  <table class="ft lines"><thead><tr><th>ของ</th><th class="r">จำนวน</th><th>หน่วย</th>${kind==='in'?'<th class="r">บาท</th>':''}</tr></thead><tbody id="mvRows">
-  ${list.map(i=>`<tr data-row="${i.id}" data-s="${esc((i.code+' '+i.name).toLowerCase())}"><td>${esc(i.name)}</td><td class="r"><input type="number" inputmode="decimal" step="any" min="0" data-q="${i.id}" aria-label="จำนวน ${esc(i.name)}"></td><td class="muted">${esc(unitOf(i))}</td>${kind==='in'?`<td class="r"><input type="number" inputmode="decimal" step="any" min="0" data-c="${i.id}" aria-label="บาท ${esc(i.name)}"></td>`:''}</tr>`).join('')}
+  <table class="ft lines"><thead><tr><th>ของ</th><th class="r">จำนวน</th><th>หน่วย</th></tr></thead><tbody id="mvRows">
+  ${list.map(i=>`<tr data-row="${i.id}" data-s="${esc((i.code+' '+i.name).toLowerCase())}"><td>${esc(i.name)}</td><td class="r"><input type="number" inputmode="decimal" step="any" min="0" data-q="${i.id}" aria-label="จำนวน ${esc(i.name)}"></td><td class="muted">${esc(unitOf(i))}</td></tr>`).join('')}
   </tbody></table><button class="primary sticky" id="mvSave">บันทึก</button></div>`);
   $('mvq').oninput=()=>{const q=$('mvq').value.trim().toLowerCase();document.querySelectorAll('#mvRows tr').forEach(r=>r.hidden=!!q&&!r.dataset.s.includes(q))};
   $('mvSave').onclick=()=>{const t=Date.now();let n=0;
-    document.querySelectorAll('[data-q]').forEach(x=>{const qty=+x.value;if(!(qty>0))return;const it=itemOf(x.dataset.q),c=document.querySelector(`[data-c="${it.id}"]`),unit=it.kind==='prep'?'use':'buy';
-      D.moves.push({id:uid(),t,item_id:it.id,kind,qty,unit,qty_use:unit==='buy'?qty*Number(it.per_buy||1):qty,cost:c&&c.value!==''?+c.value:null,_s:false});use[it.id]=(use[it.id]||0)+1;n++});
+    document.querySelectorAll('[data-q]').forEach(x=>{const qty=+x.value;if(!(qty>0))return;const it=itemOf(x.dataset.q),unit=it.kind==='prep'?'use':'buy';
+      D.moves.push({id:uid(),t,item_id:it.id,kind,qty,unit,qty_use:unit==='buy'?qty*Number(it.per_buy||1):qty,cost:null,_s:false});use[it.id]=(use[it.id]||0)+1;n++});
     if(!n){$('mvq').focus();return}
     localStorage.setItem(LS+'-use',JSON.stringify(use));save();closeSheet();render();flush();toast('บันทึก '+n+' รายการ')}}
 function payOutSheet(){
