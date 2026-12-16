@@ -118,3 +118,9 @@ table.ft td.add{padding:0 10px}
 table.ft.lines td:first-child{white-space:normal}
 table.ft.lines input{width:64px}
 .sheet .primary{min-height:48px}
+/* ท็อปปิ้ง/ของเพิ่ม: ปุ่มเล็ก พื้นเทา ขอบประ แยกจากเมนูหลัก */
+.grid.tops{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:12px;border-top:1px solid var(--line)}
+.tile.top{min-height:56px;padding:8px 10px;background:var(--chip);border:1px dashed var(--line);flex-direction:row;align-items:center;justify-content:space-between;border-radius:10px}
+.tile.top b{font-size:14px;font-weight:500}
+.tile.top .num{font-size:14px;color:var(--muted)}
+.tile.top .cnt{top:-8px;right:-6px;min-width:24px;height:24px;font-size:13px}
