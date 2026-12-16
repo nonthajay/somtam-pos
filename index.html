@@ -156,7 +156,7 @@ function voidSheet(id){const o=D.orders.find(x=>x.id===id);if(!o)return;
 /* ---------- stock ---------- */
 function stockHtml(){
   const ms=D.moves.filter(m=>m.kind!=='count').slice().reverse(),po=D.paidOuts.slice().reverse();
-  return `<div class="stack"><div class="grid m3"><button class="tile sm" data-mv="in"><b>รับของเข้า</b></button><button class="tile sm" data-mv="out"><b>ของเสีย / ทิ้ง</b></button><button class="tile sm" data-po="1"><b>จ่ายเงิน</b></button></div>
+  return `<div class="stack"><div class="grid m3"><button class="tile sm" data-mv="out"><b>ของเสีย / ทิ้ง</b></button><button class="tile sm" data-po="1"><b>จ่ายเงิน</b></button></div>
   <div class="card"><h2>วันนี้</h2>${ms.length||po.length?'':'<p class="muted small" style="margin:8px 0 0">ยังไม่มีรายการ</p>'}
   ${ms.map(m=>{const it=itemOf(m.item_id)||{name:'?'};return `<div class="line"><span class="tag ${m.kind==='in'?'p':'a'}">${m.kind==='in'?'เข้า':'ทิ้ง'}</span><span class="grow">${esc(it.name)}</span><span class="num">${qtyf(m.qty)} ${esc(m.unit==='buy'?it.buy_unit:it.use_unit)}</span></div>`}).join('')}
   ${po.map(p=>`<div class="line"><span class="tag">จ่าย</span><span class="grow">${esc(p.note)}</span><span class="num">฿${baht(p.amount)}</span></div>`).join('')}</div></div>`}

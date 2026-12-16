@@ -21,7 +21,7 @@
   <button data-tab="sum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>ภาพรวม</button>
   <button data-tab="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/></svg>เมนู</button>
   <button data-tab="items"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/></svg>วัตถุดิบ</button>
-  <button data-tab="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>ควรใช้/ใช้จริง</button>
+  <button data-tab="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>ซื้อ/ใช้</button>
   <button data-tab="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>ตั้งค่า</button>
 </nav>
 <div id="gate" class="gate" hidden></div>
@@ -194,7 +194,7 @@ function itemsHtml(){
     return `<tr class="click" data-item="${i.id}"><td><span class="code">${esc(i.code)}</span> ${esc(i.name)}${i.count_daily?' <span class="tag a">นับ</span>':''}${i.active?'':' <span class="tag">ปิด</span>'}</td>
     <td class="num">${i.kind==='prep'?'<span class="tag p">ทำเอง</span>':i.cost_per_buy==null?'<span class="bad-t">ไม่มีราคา</span>':baht2(i.cost_per_buy)+' / '+esc(i.buy_unit)}${stale?`<div class="small" style="color:var(--warn)">ล่าสุด ${baht2(li.per)}</div>`:''}</td>
     <td class="num">${uc==null?'–':uc<1?uc.toFixed(3):baht2(uc)} / ${esc(i.use_unit)}</td><td class="num">${i.kind==='prep'?'–':Number(i.yield_pct)+'%'}</td></tr>`};
-  return `<div class="stack"><div class="row between"><h2 style="font-size:18px">วัตถุดิบ</h2><button class="primary" data-newitem="1">+ วัตถุดิบ</button></div>
+  return `<div class="stack"><div class="row between"><h2 style="font-size:18px">วัตถุดิบ</h2><span class="row"><button data-buy="1">ซื้อของเข้า</button><button class="primary" data-newitem="1">+ วัตถุดิบ</button></span></div>
   <div class="card"><div class="tscroll"><table class="t"><thead><tr><th>วัตถุดิบ</th><th>ราคาซื้อ</th><th>ทุน/หน่วยใช้</th><th>ผลได้</th></tr></thead><tbody>
   ${ITEMS.map(row).join('')||'<tr><td colspan="4" class="muted">ยังไม่มีวัตถุดิบ</td></tr>'}</tbody></table></div></div></div>`}
 function itemSheet(id){
@@ -238,21 +238,42 @@ function itemSheet(id){
 /* ---------- actual vs theoretical ---------- */
 function stockHtml(){
   if(!DATA)return '';
-  const items=ITEMS.filter(i=>i.count_daily);const L=DATA.orders.filter(o=>o.status!=='void');const th=theoretical(L,BOOK);
-  const a=+P.from,b=+P.to+864e5;
-  const rows=items.map(i=>{const mv=DATA.moves.filter(m=>m.item_id===i.id);const cnt=mv.filter(m=>m.kind==='count');
+  const L=DATA.orders.filter(o=>o.status!=='void');const th=theoretical(L,BOOK);
+  const a=+P.from,b=+P.to+864e5,inP=m=>{const t=+new Date(m.created_at);return t>=a&&t<b};
+  /* ซื้อเข้า เทียบ ขายตามสูตร (ไม่ต้องนับ) */
+  const bought={},waste={};DATA.moves.filter(inP).forEach(m=>{if(m.kind==='in')bought[m.item_id]=(bought[m.item_id]||0)+Number(m.qty_use);if(m.kind==='out')waste[m.item_id]=(waste[m.item_id]||0)+Number(m.qty_use)});
+  const rows=ITEMS.filter(i=>i.kind==='raw'&&!i.count_daily&&bought[i.id]).map(i=>{const t=th[i.id]||0,g=bought[i.id]||0,uc=BOOK.unitCost(i.id),d=g-t;return{i,t,g,d,w:waste[i.id]||0,v:uc==null?null:d*uc}}).sort((x,y)=>Math.abs(y.v||0)-Math.abs(x.v||0));
+  const q=n=>qtyf(Math.round(n*10)/10);
+  const t1=`<div class="card"><div class="row between"><h2>ซื้อเข้า เทียบ ขายตามสูตร</h2><button class="x" data-buy="1">+ ซื้อของเข้า</button></div><div class="tscroll"><table class="t"><thead><tr><th>วัตถุดิบ</th><th>ขายตามสูตร</th><th>ซื้อเข้า</th><th>ต่าง</th><th>%</th><th>บาท</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td>${esc(r.i.name)} <span class="small muted">${esc(r.i.use_unit)}</span></td><td class="num">${q(r.t)}</td><td class="num">${r.g?q(r.g):'–'}</td><td class="num ${r.g&&r.d>0&&r.t&&r.d/r.t>0.1?'bad-t':''}">${r.g?(r.d>0?'+':'')+q(r.d):'–'}</td><td class="num">${r.g&&r.t?pct(r.d/r.t):'–'}</td><td class="num">${r.g&&r.v!=null?baht(r.v):'–'}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">ไม่มีข้อมูล</td></tr>'}
+  </tbody></table></div></div>`;
+  /* นับจริง: ของที่ตั้งให้นับทุกวัน */
+  const items=ITEMS.filter(i=>i.count_daily);
+  const crow=items.map(i=>{const mv=DATA.moves.filter(m=>m.item_id===i.id);const cnt=mv.filter(m=>m.kind==='count');
     const begin=cnt.filter(m=>+new Date(m.created_at)<a).pop(),end=cnt.filter(m=>+new Date(m.created_at)<b).pop();
     if(!begin||!end||end===begin)return{i,th:th[i.id]||0,act:null};
-    const t0=+new Date(begin.created_at),t1=+new Date(end.created_at);
-    const inn=mv.filter(m=>m.kind==='in'&&+new Date(m.created_at)>t0&&+new Date(m.created_at)<=t1).reduce((s,m)=>s+Number(m.qty_use),0);
-    const out=mv.filter(m=>m.kind==='out'&&+new Date(m.created_at)>t0&&+new Date(m.created_at)<=t1).reduce((s,m)=>s+Number(m.qty_use),0);
-    const thx=theoretical(L.filter(o=>+new Date(o.created_at)>t0&&+new Date(o.created_at)<=t1),BOOK)[i.id]||0;
+    const t0=+new Date(begin.created_at),t1=+new Date(end.created_at),btw=m=>{const t=+new Date(m.created_at);return t>t0&&t<=t1};
+    const inn=mv.filter(m=>m.kind==='in'&&btw(m)).reduce((s,m)=>s+Number(m.qty_use),0),out=mv.filter(m=>m.kind==='out'&&btw(m)).reduce((s,m)=>s+Number(m.qty_use),0);
+    const thx=theoretical(L.filter(o=>btw(o)),BOOK)[i.id]||0;
     return{i,th:thx,act:Number(begin.qty_use)+inn-Number(end.qty_use),out}});
-  return periodHtml()+`<div class="card"><h2>ควรใช้ เทียบ ใช้จริง</h2><div class="tscroll"><table class="t"><thead><tr><th>วัตถุดิบ</th><th>ควรใช้</th><th>ใช้จริง</th><th>ต่าง</th><th>แจ้งทิ้ง</th><th>หายไม่ทราบ</th><th>%</th><th>บาท</th></tr></thead><tbody>
-  ${rows.map(r=>{const d=r.act==null?null:r.act-r.th,uc=BOOK.unitCost(r.i.id);return `<tr><td>${esc(r.i.name)} <span class="small muted">${esc(r.i.use_unit)}</span></td><td class="num">${qtyf(Math.round(r.th*10)/10)}</td><td class="num">${r.act==null?'–':qtyf(Math.round(r.act*10)/10)}</td>
-  <td class="num ${d>0?'bad-t':''}">${d==null?'–':(d>0?'+':'')+qtyf(Math.round(d*10)/10)}</td><td class="num">${r.out?qtyf(Math.round(r.out*10)/10):'–'}</td><td class="num ${d!=null&&d-(r.out||0)>0?'bad-t':''}">${d==null?'–':qtyf(Math.round((d-(r.out||0))*10)/10)}</td><td class="num ${d>0&&r.th&&d/r.th>0.05?'bad-t':''}">${d==null||!r.th?'–':pct(d/r.th)}</td><td class="num">${d==null||uc==null?'–':baht(d*uc)}</td></tr>`}).join('')||'<tr><td colspan="8" class="muted">ยังไม่มีของที่ตั้งให้นับ</td></tr>'}
-  </tbody></table></div></div>`}
-
+  const t2=items.length?`<div class="card"><h2>นับจริง</h2><div class="tscroll"><table class="t"><thead><tr><th>วัตถุดิบ</th><th>ควรใช้</th><th>ใช้จริง</th><th>ต่าง</th><th>แจ้งทิ้ง</th><th>หายไม่ทราบ</th><th>%</th></tr></thead><tbody>
+  ${crow.map(r=>{const d=r.act==null?null:r.act-r.th;return `<tr><td>${esc(r.i.name)} <span class="small muted">${esc(r.i.use_unit)}</span></td><td class="num">${q(r.th)}</td><td class="num">${r.act==null?'–':q(r.act)}</td><td class="num ${d>0?'bad-t':''}">${d==null?'–':(d>0?'+':'')+q(d)}</td><td class="num">${r.out?q(r.out):'–'}</td><td class="num ${d!=null&&d-(r.out||0)>0?'bad-t':''}">${d==null?'–':q(d-(r.out||0))}</td><td class="num ${d>0&&r.th&&d/r.th>0.05?'bad-t':''}">${d==null||!r.th?'–':pct(d/r.th)}</td></tr>`}).join('')}
+  </tbody></table></div></div>`:'';
+  return periodHtml()+`<div class="stack">${t1}${t2}</div>`}
+function buySheet(){
+  const list=ITEMS.filter(i=>i.kind==='raw'&&i.active).sort((x,y)=>x.name.localeCompare(y.name,'th'));
+  sheet(`<div class="stack">${sheetHead('ซื้อของเข้า')}<input id="bq" type="search" placeholder="ค้นหา" autocomplete="off">
+  <table class="ft lines"><thead><tr><th>ของ</th><th class="r">จำนวน</th><th>หน่วย</th><th class="r">บาท</th></tr></thead><tbody id="bRows">
+  ${list.map(i=>`<tr data-s="${esc((i.code+' '+i.name).toLowerCase())}"><td>${esc(i.name)}</td><td class="r"><input type="number" inputmode="decimal" step="any" min="0" data-bqty="${i.id}"></td><td class="muted">${esc(i.buy_unit)}</td><td class="r"><input type="number" inputmode="decimal" step="any" min="0" data-bbaht="${i.id}"></td></tr>`).join('')}
+  </tbody></table><label class="row small"><input type="checkbox" id="bUpd" checked style="width:auto;min-height:0"> ใช้ราคานี้เป็นราคาวัตถุดิบ</label><p class="small bad-t" id="bErr"></p><button class="primary sticky" id="bSave">บันทึก</button></div>`);
+  $('bq').oninput=()=>{const s=$('bq').value.trim().toLowerCase();document.querySelectorAll('#bRows tr').forEach(r=>r.hidden=!!s&&!r.dataset.s.includes(s))};
+  $('bSave').onclick=async()=>{const t=new Date().toISOString(),rows=[],prices=[];
+    document.querySelectorAll('[data-bqty]').forEach(x=>{const qn=+x.value;if(!(qn>0))return;const it=BOOK.I.get(x.dataset.bqty),bv=document.querySelector(`[data-bbaht="${it.id}"]`).value,cost=bv===''?null:+bv;
+      rows.push({id:uid(),day_id:null,created_at:t,item_id:it.id,kind:'in',qty:qn,unit:'buy',qty_use:qn*Number(it.per_buy||1),cost_baht:cost,note:'เจ้าของซื้อ'});if(cost!=null&&$('bUpd').checked)prices.push({id:it.id,p:Math.round(cost/qn*100)/100})});
+    if(!rows.length){$('bq').focus();return}
+    let r=await SB.from('stock_moves').insert(rows);if(r.error){$('bErr').textContent=r.error.message;return}
+    for(const p of prices){r=await SB.from('items').update({cost_per_buy:p.p}).eq('id',p.id);if(r.error){$('bErr').textContent=r.error.message;return}}
+    closeSheet();await loadMaster();await loadPeriod();toast('บันทึก '+rows.length+' รายการ')}}
 /* ---------- settings ---------- */
 function setHtml(){
   return `<div class="card stack" style="max-width:560px"><h2>ร้าน</h2>
@@ -281,7 +302,7 @@ document.addEventListener('click',async e=>{
   if(d.p){if(d.p==='custom'){P.preset='custom';render();return}setPreset(d.p);return}
   if(b.id==='cgo'){const f=new Date($('cf').value+'T00:00'),t=new Date($('ct').value+'T00:00');if(!isNaN(f)&&!isNaN(t)&&f<=t)setPreset('custom',f,t);return}
   if(d.menu){menuSheet(d.menu);return} if(d.newmenu){menuSheet(null);return}
-  if(d.item){itemSheet(d.item);return} if(d.newitem){itemSheet(null);return}
+  if(d.item){itemSheet(d.item);return} if(d.newitem){itemSheet(null);return} if(d.buy){buySheet();return}
   if(d.csv){csv(d.csv);return}
   if(b.id==='refreshBtn'){await loadMaster();await loadPeriod();return}
   if(b.id==='sSave'){const n={shop:$('sShop').value.trim()||'ร้านส้มตำ',rentMonth:+$('sRent').value||0,wageDay:+$('sWage').value||0,floatDefault:+$('sFloat').value||0,payOuts:$('sPay').value.split(',').map(s=>s.trim()).filter(Boolean)};
