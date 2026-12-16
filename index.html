@@ -164,7 +164,7 @@ function stockHtml(){
 function moveSheet(kind){
   const use=JSON.parse(localStorage.getItem(LS+'-use')||'{}'),vals={},costs={};
   const unitOf=i=>i.kind==='prep'?i.use_unit:i.buy_unit;
-  const list=ITEMS.slice().sort((a,b)=>(use[b.id]||0)-(use[a.id]||0)||a.code.localeCompare(b.code));
+  const list=ITEMS.slice().sort((a,b)=>a.name.localeCompare(b.name,'th'));
   sheet(`<div class="stack"><div class="row between"><h2 style="font-size:17px">${kind==='in'?'รับของเข้า':'ของเสีย / ทิ้ง'}</h2><button class="x" onclick="closeSheet()">ปิด</button></div>
   <input id="mvq" type="search" placeholder="ค้นหา" autocomplete="off">
   <table class="ft lines"><thead><tr><th>ของ</th><th class="r">จำนวน</th><th>หน่วย</th></tr></thead><tbody id="mvRows">
