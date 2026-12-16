@@ -88,7 +88,7 @@ function demoData(){
     it('F02','น้ำตาลปี๊บ','กก.','กรัม',1000,45),
     it('F03','ปลาร้าดิบ','ขวด','มล.',800,65),
     it('F04','ข้าวสารเหนียว','กก.','กรัม',1000,38),
-    it('P01','ถุง+ช้อน','แพ็ก','ชุด',100,90),
+    it('P01','ถุง+ช้อน','แพ็ก','ชุด',100,90,{count_daily:true}),
     it('M01','น้ำปลาร้าปรุง','หม้อ','มล.',1,null,{kind:'prep',batch_yield:1500,count_daily:true}),
     it('M02','ข้าวเหนียวนึ่ง','หม้อ','ถุง',1,null,{kind:'prep',batch_yield:10})
   ];
@@ -111,13 +111,13 @@ function demoData(){
   const days = [], orders = [], pos = [], moves = [];
   const now = new Date(), start = new Date(now.getFullYear(), now.getMonth() - 2, 1), end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   const did = () => 'x' + Math.floor(rnd() * 1e12).toString(36) + Math.floor(rnd() * 1e9).toString(36);
-  let left = {'i-S01': 0, 'i-S02': 0, 'i-M01': 0};
+  let left = {'i-S01': 0, 'i-S02': 0, 'i-M01': 0, 'i-P01': 0};
   for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)){
     if (d.getDay() === 0) continue;
     const open = new Date(d); open.setHours(10, ri(0, 20), 0, 0); const id = did();
     const busy = d.getDay() === 6 ? 0.7 : 1, n = Math.round(ri(55, 85) * busy);
     let t = +open + 15 * 60e3, cash = 0;
-    const used = {'i-S01': 0, 'i-S02': 0, 'i-M01': 0};
+    const used = {'i-S01': 0, 'i-S02': 0, 'i-M01': 0, 'i-P01': 0};
     for (let i = 1; i <= n; i++){
       const h = new Date(t).getHours(); t += (h >= 11 && h < 13 ? ri(1, 3) : ri(3, 9)) * 60e3;
       const tot = Object.values(W).reduce((a, b) => a + b, 0); let x = rnd() * tot, code = 'T01';
@@ -129,7 +129,7 @@ function demoData(){
       const total = lines.reduce((a, l) => a + l.price * l.qty, 0), pay = rnd() < 0.55 ? 'scan' : 'cash', voided = rnd() < 0.01;
       if (pay === 'cash' && !voided) cash += total;
       orders.push({id: did(), day_id: id, bill_no: i, created_at: new Date(t).toISOString(), total, pay, received: pay === 'cash' ? Math.ceil(total / 100) * 100 : total, status: voided ? 'void' : 'ok', void_reason: voided ? 'กดผิด' : null, lines});
-      if (!voided) lines.forEach(l => { if (l.menu_id === 'm-T05') used['i-S01'] += 3 * l.qty; if (l.menu_id === 'm-A01') used['i-S01'] += 2 * l.qty;
+      if (!voided) lines.forEach(l => { if (['m-T01','m-T02','m-T03','m-T04','m-T05','m-R01'].includes(l.menu_id)) used['i-P01'] += l.qty; if (l.menu_id === 'm-T05') used['i-S01'] += 3 * l.qty; if (l.menu_id === 'm-A01') used['i-S01'] += 2 * l.qty;
         if (['m-T02','m-T03','m-T04','m-A02'].includes(l.menu_id)) used['i-S02'] += 0.5 * l.qty; if (['m-T03','m-T04'].includes(l.menu_id)) used['i-M01'] += 30 * l.qty; });
     }
     const p = []; if (rnd() < 0.8) p.push({id: did(), day_id: id, amount: ri(2, 4) * 10, note: 'น้ำแข็ง', created_at: new Date(+open + 600e3).toISOString()});
@@ -138,14 +138,17 @@ function demoData(){
     const buy = (item, qBuy, unitCost, per) => moves.push({id: did(), day_id: id, created_at: tIn, item_id: item, kind: 'in', qty: qBuy, unit: 'buy', qty_use: qBuy * per, cost_baht: Math.round(qBuy * unitCost * (1 + ri(-5, 6) / 100)), note: null});
     const needS = used['i-S01'] * 1.05 - left['i-S01'], kg = Math.max(0, Math.ceil(needS / 48 * 2) / 2); if (kg) buy('i-S01', kg, 280, 48);
     const needC = used['i-S02'] * 1.05 - left['i-S02'], lots = Math.max(0, Math.ceil(needC / 40)); if (lots) buy('i-S02', lots, 160, 40);
+    if (left['i-P01'] < 150) buy('i-P01', 2, 90, 100);
+    if (rnd() < 0.3){ const q = ri(2, 6); moves.push({id: did(), day_id: id, created_at: new Date(t).toISOString(), item_id: 'i-S01', kind: 'out', qty: q, unit: 'use', qty_use: q, cost_baht: null, note: null}); }
     if (left['i-M01'] < used['i-M01']) moves.push({id: did(), day_id: id, created_at: tIn, item_id: 'i-M01', kind: 'in', qty: 1500, unit: 'use', qty_use: 1500, cost_baht: null, note: 'ทำเพิ่ม 1 หม้อ'});
-    ['i-S01','i-S02','i-M01'].forEach(k => {
-      const inn = moves.filter(m => m.day_id === id && m.item_id === k && m.kind === 'in').reduce((a, m) => a + m.qty_use, 0);
+    ['i-S01','i-S02','i-M01','i-P01'].forEach(k => {
+      const inn = moves.filter(m => m.day_id === id && m.item_id === k && (m.kind === 'in' || m.kind === 'out')).reduce((a, m) => a + (m.kind === 'in' ? m.qty_use : -m.qty_use), 0);
       const waste = 1 + ri(0, 6) / 100, l = Math.max(0, Math.round((left[k] + inn - used[k] * waste) * 2) / 2); left[k] = l;
       moves.push({id: did(), day_id: id, created_at: new Date(t + 20 * 60e3).toISOString(), item_id: k, kind: 'count', qty: l, unit: 'use', qty_use: l, cost_baht: null, note: null});
     });
     const paid = p.reduce((a, x) => a + x.amount, 0), expected = 500 + cash - paid, dr = rnd(), diff = dr < 0.1 ? -ri(10, 40) : 0;
-    days.push({id, opened_at: open.toISOString(), float_baht: 500, closed_at: new Date(t + 30 * 60e3).toISOString(), counted: expected + diff, expected, diff});
+    const scanSum = orders.filter(o => o.day_id === id && o.pay === 'scan' && o.status !== 'void').reduce((a, o) => a + o.total, 0);
+    days.push({id, opened_at: open.toISOString(), float_baht: 500, closed_at: new Date(t + 30 * 60e3).toISOString(), counted: expected + diff, expected, diff, bank_in: rnd() < 0.85 ? scanSum - (rnd() < 0.08 ? ri(1, 2) * 40 : 0) : null});
   }
   const settings = [{id: 1, data: {shop: 'ร้านส้มตำ (ทดลอง)', rentMonth: 6000, wageDay: 400, floatDefault: 500, payOuts: ['น้ำแข็ง','ผักเพิ่ม','ถุง/กล่อง']}}];
   return {items, menus, recipes, days, orders, paid_outs: pos, stock_moves: moves, settings};

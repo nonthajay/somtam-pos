@@ -78,10 +78,14 @@ function calc(){
   const byMenu={};let cogs=0;
   L.forEach(o=>(o.lines||[]).forEach(l=>{const c=BOOK.menuCost(l.menu_id);const r=byMenu[l.menu_id]||(byMenu[l.menu_id]={id:l.menu_id,name:l.name,qty:0,sales:0,cost:0});
     r.qty+=l.qty;r.sales+=l.price*l.qty;r.cost+=c.cost*l.qty;cogs+=c.cost*l.qty}));
-  const byDay={};DATA.days.forEach(d=>{byDay[dayKey(d.opened_at)]={key:dayKey(d.opened_at),sales:0,bills:0,cogs:0,diff:d.diff,closed:!!d.closed_at,ids:[d.id]}});
+  const byDay={};const nd=(k)=>({key:k,sales:0,bills:0,cogs:0,diff:null,closed:false,id:null,bank:null,scan:0,voids:0,voidAmt:0,free:0,paid:0,waste:0});
+  DATA.days.forEach(d=>{const r=byDay[dayKey(d.opened_at)]=nd(dayKey(d.opened_at));r.diff=d.diff;r.closed=!!d.closed_at;r.id=d.id;r.bank=d.bank_in??null});
   const dayOf={};DATA.days.forEach(d=>dayOf[d.id]=dayKey(d.opened_at));
-  L.forEach(o=>{const k=dayOf[o.day_id]||dayKey(o.created_at);const r=byDay[k]||(byDay[k]={key:k,sales:0,bills:0,cogs:0,diff:null,closed:false});r.sales+=o.total;r.bills++;
+  L.forEach(o=>{const k=dayOf[o.day_id]||dayKey(o.created_at);const r=byDay[k]||(byDay[k]=nd(k));r.sales+=o.total;r.bills++;if(o.pay==='scan')r.scan+=o.total;if(o.pay==='free')r.free++;
     (o.lines||[]).forEach(l=>r.cogs+=BOOK.menuCost(l.menu_id).cost*l.qty)});
+  DATA.orders.filter(o=>o.status==='void').forEach(o=>{const r=byDay[dayOf[o.day_id]||dayKey(o.created_at)];if(r){r.voids++;r.voidAmt+=o.total}});
+  DATA.po.forEach(p=>{const r=byDay[dayOf[p.day_id]];if(r)r.paid+=p.amount});
+  DATA.moves.filter(m=>m.kind==='out').forEach(m=>{const r=byDay[dayOf[m.day_id]];const uc=BOOK.unitCost(m.item_id);if(r&&uc!=null)r.waste+=uc*Number(m.qty_use)});
   const paid=DATA.po.reduce((a,p)=>a+p.amount,0),open=Object.keys(byDay).length;
   const nDays=Math.round((P.to-P.from)/864e5)+1,rent=(+S.rentMonth||0)*12/365*nDays,wage=(+S.wageDay||0)*open;
   const gross=sales-cogs,net=gross-paid-rent-wage;
@@ -118,6 +122,14 @@ function sumHtml(){
   <div class="card"><div class="row between"><h2>รายวัน</h2><button class="x" data-csv="day">CSV</button></div><div class="tscroll"><table class="t"><thead><tr><th>วัน</th><th></th><th>ยอดขาย</th><th>บิล</th><th>ต้นทุน</th><th>เงินขาด/เกิน</th></tr></thead><tbody>
   ${c.byDay.slice().reverse().map(d=>`<tr><td>${thDate(d.key,{weekday:'short',day:'numeric',month:'short'})}</td><td style="width:30%"><div class="bar"><i style="width:${d.sales/maxS*100}%"></i></div></td><td class="num">${baht(d.sales)}</td><td class="num">${d.bills}</td><td class="num">${pct(d.sales?d.cogs/d.sales:null)}</td><td class="num ${d.diff<0?'bad-t':''}">${d.diff==null?(d.closed?'0':'ยังไม่ปิด'):d.diff>0?'+'+baht(d.diff):baht(d.diff)}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">ไม่มีวันขาย</td></tr>'}
   </tbody></table></div></div></div>
+  <div class="card"><h2>ตรวจรายวัน</h2><div class="tscroll"><table class="t chk"><thead><tr><th>วัน</th><th>สแกน</th><th>เข้าบัญชี</th><th>ต่าง</th><th>เงินสด</th><th>ยกเลิก</th><th>ฟรี</th><th>ทิ้ง ฿</th><th>จ่ายออก</th></tr></thead><tbody>
+  ${c.byDay.slice().reverse().map(d=>{const bd=d.bank==null?null:d.bank-d.scan;const bad=(x)=>x?' class="num bad-t"':' class="num"';
+    return `<tr><td style="white-space:nowrap">${thDate(d.key,{day:'numeric',month:'short'})}</td><td class="num">${baht(d.scan)}</td>
+    <td>${d.id?`<input class="cell" type="number" inputmode="numeric" data-bank="${d.id}" value="${d.bank??''}" aria-label="เงินเข้าบัญชี">`:''}</td>
+    <td${bad(bd!=null&&bd!==0)}>${bd==null?'–':bd===0?'ตรง':(bd>0?'+':'')+baht(bd)}</td>
+    <td${bad(d.diff<0)}>${d.diff==null?'–':d.diff===0?'ตรง':(d.diff>0?'+':'')+baht(d.diff)}</td>
+    <td${bad(d.voids>=2)}>${d.voids?d.voids+' · '+baht(d.voidAmt):'–'}</td><td${bad(d.free>=3)}>${d.free||'–'}</td><td${bad(d.waste>=100)}>${d.waste?baht(d.waste):'–'}</td><td class="num">${d.paid?baht(d.paid):'–'}</td></tr>`}).join('')||'<tr><td colspan="9" class="muted">ไม่มีวันขาย</td></tr>'}
+  </tbody></table></div></div>
   <div class="card"><h2>ที่มาของเงิน</h2>
     <div class="line"><span class="grow">เงินสด</span><span class="num">${baht(c.cash)}</span></div><div class="line"><span class="grow">สแกน</span><span class="num">${baht(c.scan)}</span></div>
     <div class="line"><span class="grow">จ่ายหน้าร้าน</span><span class="num">−${baht(c.paid)}</span></div><div class="line"><span class="grow">ค่าแรง (${c.open} วัน)</span><span class="num">−${baht(c.wage)}</span></div><div class="line"><span class="grow">ค่าเช่า (ตามจำนวนวัน)</span><span class="num">−${baht(c.rent)}</span></div></div>
@@ -235,10 +247,10 @@ function stockHtml(){
     const inn=mv.filter(m=>m.kind==='in'&&+new Date(m.created_at)>t0&&+new Date(m.created_at)<=t1).reduce((s,m)=>s+Number(m.qty_use),0);
     const out=mv.filter(m=>m.kind==='out'&&+new Date(m.created_at)>t0&&+new Date(m.created_at)<=t1).reduce((s,m)=>s+Number(m.qty_use),0);
     const thx=theoretical(L.filter(o=>+new Date(o.created_at)>t0&&+new Date(o.created_at)<=t1),BOOK)[i.id]||0;
-    return{i,th:thx,act:Number(begin.qty_use)+inn-out-Number(end.qty_use),out}});
-  return periodHtml()+`<div class="card"><h2>ควรใช้ เทียบ ใช้จริง</h2><div class="tscroll"><table class="t"><thead><tr><th>วัตถุดิบ</th><th>ควรใช้</th><th>ใช้จริง</th><th>ต่าง</th><th>%</th><th>บาท</th></tr></thead><tbody>
+    return{i,th:thx,act:Number(begin.qty_use)+inn-Number(end.qty_use),out}});
+  return periodHtml()+`<div class="card"><h2>ควรใช้ เทียบ ใช้จริง</h2><div class="tscroll"><table class="t"><thead><tr><th>วัตถุดิบ</th><th>ควรใช้</th><th>ใช้จริง</th><th>ต่าง</th><th>แจ้งทิ้ง</th><th>หายไม่ทราบ</th><th>%</th><th>บาท</th></tr></thead><tbody>
   ${rows.map(r=>{const d=r.act==null?null:r.act-r.th,uc=BOOK.unitCost(r.i.id);return `<tr><td>${esc(r.i.name)} <span class="small muted">${esc(r.i.use_unit)}</span></td><td class="num">${qtyf(Math.round(r.th*10)/10)}</td><td class="num">${r.act==null?'–':qtyf(Math.round(r.act*10)/10)}</td>
-  <td class="num ${d>0?'bad-t':''}">${d==null?'–':(d>0?'+':'')+qtyf(Math.round(d*10)/10)}</td><td class="num ${d>0&&r.th&&d/r.th>0.05?'bad-t':''}">${d==null||!r.th?'–':pct(d/r.th)}</td><td class="num">${d==null||uc==null?'–':baht(d*uc)}</td></tr>`}).join('')||'<tr><td colspan="6" class="muted">ยังไม่มีของที่ตั้งให้นับ</td></tr>'}
+  <td class="num ${d>0?'bad-t':''}">${d==null?'–':(d>0?'+':'')+qtyf(Math.round(d*10)/10)}</td><td class="num">${r.out?qtyf(Math.round(r.out*10)/10):'–'}</td><td class="num ${d!=null&&d-(r.out||0)>0?'bad-t':''}">${d==null?'–':qtyf(Math.round((d-(r.out||0))*10)/10)}</td><td class="num ${d>0&&r.th&&d/r.th>0.05?'bad-t':''}">${d==null||!r.th?'–':pct(d/r.th)}</td><td class="num">${d==null||uc==null?'–':baht(d*uc)}</td></tr>`}).join('')||'<tr><td colspan="8" class="muted">ยังไม่มีของที่ตั้งให้นับ</td></tr>'}
   </tbody></table></div></div>`}
 
 /* ---------- settings ---------- */
@@ -260,6 +272,9 @@ function csv(kind){
   if(kind==='menu'){rows=[['เมนู','จาน','ยอดขาย','ต้นทุนรวม','ต้นทุนต่อจาน','กำไรต่อจาน']].concat(c.byMenu.map(m=>[m.name,m.qty,m.sales,m.cost.toFixed(2),(m.cost/m.qty).toFixed(2),((m.sales-m.cost)/m.qty).toFixed(2)]));name='ยอดตามเมนู'}
   else{rows=[['วันที่','ยอดขาย','บิล','ต้นทุนวัตถุดิบ','เงินขาดเกิน']].concat(c.byDay.map(d=>[d.key,d.sales,d.bills,d.cogs.toFixed(2),d.diff??'']));name='สรุปรายวัน'}
   const blob=new Blob(['﻿'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(S.shop||'ร้าน')+'-'+name+'-'+dayKey(P.from)+'_'+dayKey(P.to)+'.csv';a.click()}
+document.addEventListener('change',async e=>{const x=e.target;if(!x.dataset||!x.dataset.bank)return;
+  const v=x.value===''?null:Math.round(+x.value);const r=await SB.from('days').update({bank_in:v}).eq('id',x.dataset.bank);if(r.error){toast(r.error.message);return}
+  const d=DATA.days.find(z=>z.id===x.dataset.bank);if(d)d.bank_in=v;render()});
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button,tr.click');if(!b)return;const d=b.dataset;
   if(d.tab){tab=d.tab;render();scrollTo(0,0);return}

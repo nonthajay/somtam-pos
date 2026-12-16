@@ -125,3 +125,4 @@ table.ft.lines input{width:64px}
 .tile.top .num{font-size:14px;color:var(--muted)}
 .tile.top .cnt{top:-8px;right:-6px;min-width:24px;height:24px;font-size:13px}
 .sheet .sticky{position:sticky;bottom:0;box-shadow:0 -8px 0 var(--surface)}
+table.t input.cell{width:84px;min-height:34px;padding:2px 6px;text-align:right;font-family:var(--f-num);border-radius:6px}
